@@ -1,5 +1,5 @@
 // 인터넷이 되면 새 화면을, 안 되면 저장해 둔 화면을 보여줌. 장부 기록은 여기서 다루지 않음
-const C='excavator-1',F=['./','manifest.webmanifest','icon-192.png','icon-180.png','icon-512.png'];
+const C='excavator-2',F=['./','manifest.webmanifest','icon-192.png','icon-180.png','icon-512.png'];
 addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F)).then(()=>skipWaiting())));
 addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('excavator-')&&x!==C).map(x=>caches.delete(x)))).then(()=>clients.claim())));
 addEventListener('fetch',e=>{const q=e.request,u=new URL(q.url);if(q.method!=='GET')return;
