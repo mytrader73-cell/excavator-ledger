@@ -176,6 +176,8 @@ function card(x){const{j,t}=x,id=esc(j.id);
   ${x.noP||x.noEx.length?`<div class="warn">${[x.noP&&'금액이 0원입니다.',...x.noEx.map(n=>esc(n)+' 금액이 0원입니다.')].filter(Boolean).join('<br>')}<br><button data-a="box" data-v="job|${id}">금액 넣기</button></div>`:''}</div>`}
 const monNav=()=>`<div class="day"><button data-a="mon" data-v="-1" aria-label="전달">◀</button><b>${monN(ui.mon)}</b><button data-a="mon" data-v="1" aria-label="다음 달" ${ui.mon>=today().slice(0,7)?'disabled':''}>▶</button></div>`;
 const CANSHARE=(()=>{try{return !FRAME&&!!navigator.canShare?.({files:[new File(['x'],'a.pdf',{type:'application/pdf'})]})}catch{return false}})();
+// 안드로이드(갤럭시)는 PDF를 바로 보내면 문자·카톡이 안 뜰 수 있어 사진으로도 보내게 함
+const AND=!FRAME&&/Android/.test(navigator.userAgent);
 const picked=()=>{const L=byCo(ui.mon);return{L,x:L.find(x=>x.id===ui.st)||L[0]}};
 function stView(){const{L,x}=picked(),T=x&&tax(x.w);
   return `<header><div class="w"><h1>거래명세서</h1>${monNav()}${L.length>1?`<div class="st" data-live>이 달 모든 현장 ${won(L.reduce((a,i)=>a+tax(i.w).t,0))} (부가세 포함)</div>`:''}</div></header>${demo()}<div class="w">${notes()}
@@ -185,7 +187,7 @@ function stView(){const{L,x}=picked(),T=x&&tax(x.w);
   <h2>이 달 정산</h2>${x.J.map(card).join('')}
   <h2>명세서</h2><div id="pages"><p>명세서를 만들고 있습니다.</p></div>
   <h2>세금계산서에 옮겨 적을 금액</h2><div class="tx" data-live><span>공급가액</span><b>${won(T.s)}</b><span>부가세</span><b>${won(T.v)}</b><span>합계</span><b>${won(T.t)}</b></div></div>
-  <div id="save"><div class="w">${CANSHARE?'<button class="main" data-a="send" disabled>회사에 보내기</button>':''}<button class="${CANSHARE?'':'main'}" data-a="pdf" disabled>PDF로 저장</button></div></div>`:'<p>이 달에 적은 기록이 없습니다. 위 화살표로 다른 달을 고르세요.</p></div>'}`}
+  <div id="save"><div class="w">${CANSHARE||AND?'<button class="main" data-a="send" disabled>회사에 보내기</button>':''}<button class="${CANSHARE||AND?'':'main'}" data-a="pdf" disabled>PDF로 저장</button></div></div>`:'<p>이 달에 적은 기록이 없습니다. 위 화살표로 다른 달을 고르세요.</p></div>'}`}
 const siteW=j=>[...new Set(Object.keys(S.ent).filter(k=>k.slice(11)===j.id).map(k=>k.slice(0,7)))].reduce((a,m)=>a+tax(calc(j,m).w).t,0);
 const siteRow=j=>{const t=j.t.at(-1)[1];return `<div class="nm"><strong>${siteH(j)}</strong><button data-a="jdel" data-v="${esc(j.id)}" aria-label="${esc(siteN(j))} 삭제">삭제</button></div><button class="co" data-a="box" data-v="job|${esc(j.id)}"><span><small>${esc(eqN(eq(j)))}</small><small>${t.type==='M'?`월대 ${won(t.mp)} · 월 ${t.base}시간`:`일대 ${won(t.dp)}`}${t.ex?.length?' · 추가작업 '+t.ex.length+'가지':''}</small></span><em>${j.off?'작업 끝남':'고치기'}</em></button>`};
 function sites(){return `<h2>일하는 현장</h2><p>새 현장과 금액은 아래 "오늘" 화면에서 넣습니다.</p>
@@ -286,9 +288,14 @@ function pdf(urls,w=1984,h=2806){const c='q 595.28 0 0 841.89 0 0 cm /I Do Q',o=
   return new Blob([Uint8Array.from(s,c=>c.charCodeAt(0))],{type:'application/pdf'})}
 let file=null,turn=0,dl=null;window.claude?.use?.('downloads').then(d=>{dl=d}).catch(()=>{});
 async function make(){const{x}=picked(),t=++turn,mon=ui.mon;file=null;if(!x)return;
-  try{const u=await draw(x,mon);if(t!==turn||ui.tab!=='st')return;file={name:`${mon}_${[x.c.name,x.site].filter(Boolean).join('_').replace(/[\\/:*?"<>|]/g,'')}_거래명세서.pdf`,blob:pdf(u)};$('pages').innerHTML=u.map((s,i)=>`<img class="pv" src="${s}" alt="${esc(x.c.name)} ${monN(mon)} 거래명세서 ${i+1}장">`).join('');document.querySelectorAll('#save button').forEach(b=>b.disabled=false)}
+  try{const u=await draw(x,mon);if(t!==turn||ui.tab!=='st')return;file={name:`${mon}_${[x.c.name,x.site].filter(Boolean).join('_').replace(/[\\/:*?"<>|]/g,'')}_거래명세서.pdf`,blob:pdf(u),imgs:u};$('pages').innerHTML=u.map((s,i)=>`<img class="pv" src="${s}" alt="${esc(x.c.name)} ${monN(mon)} 거래명세서 ${i+1}장">`).join('');document.querySelectorAll('#save button').forEach(b=>b.disabled=false)}
   catch(e){console.error(e);if(t===turn&&$('pages'))$('pages').innerHTML='<div class="warn">명세서를 만들지 못했습니다. 다른 달을 눌렀다가 다시 와 주세요.</div>'}}
 async function share(blob,name,type){try{await navigator.share({files:[new File([blob],name,{type})]});return true}catch(e){if(e?.name!=='AbortError')toast('보내기가 안 됩니다. 저장 단추를 써 주세요');return false}}
+function sendA(){modal(`<h2>회사에 보내기</h2><p>누르면 보낼 앱을 고르는 창이 뜹니다.</p><button class="main big" data-a="simg">사진으로 보내기 (문자·카톡)</button><button class="big" data-a="spdf">PDF 파일로 보내기</button><div class="go"><button data-a="x">그만두기</button></div>`)}
+const jpgs=()=>file.imgs.map((u,i)=>new File([Uint8Array.from(atob(u.split(',')[1]),c=>c.charCodeAt(0))],file.name.replace(/\.pdf$/,(file.imgs.length>1?'_'+(i+1):'')+'.jpg'),{type:'image/jpeg'}));
+async function sendF(fs,msg){A.x();let ok=false;try{ok=!!navigator.canShare?.({files:fs})}catch{}
+  if(ok)try{await navigator.share({files:fs});return}catch(e){if(e?.name==='AbortError')return}
+  for(const f of fs){await down(f,f.name);await new Promise(r=>setTimeout(r,400))}toast(msg)}
 async function down(blob,name){if(FRAME){if(!dl){toast('여기서는 파일 저장이 막혀 있습니다');return false}try{await dl.save({filename:name,data:blob});return true}catch{toast('저장하지 않았습니다');return false}}
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);return true}
 async function backup(){const n=`굴삭기_일보_명세서_보관_${today()}.txt`,b=new Blob([JSON.stringify(S)],{type:'text/plain'});if(CANSHARE?await share(b,n,'text/plain'):await down(b,n)){LS.set('-bk',Date.now());render();toast('보관 파일을 내보냈습니다')}}
@@ -311,7 +318,7 @@ const A={
  del:()=>ask('이 날 기록을 지울까요?','지우기',()=>{delete S.ent[ui.ed.key];ui.ed=null;done('지웠습니다')}),
  carry:v=>{const i=v.lastIndexOf('|'),j=v.slice(0,i),k=v.slice(i+1),m=ui.mon+'|'+j,o=S.set[m];S.set[m]={...o,c:{k,p:o?.c?.p||0}};done(k===NOC?'운반비를 0원으로 했습니다':'운반비 '+k+', 금액을 확인해 주세요');$('cp-'+j)?.focus()},
  mode:v=>{const[j,m]=v.split('|');if(m==='D'&&!terms(job(j),ui.mon).dp)return box('job|'+j);const k=ui.mon+'|'+j;S.set[k]={...S.set[k],m};done(m==='D'?'이 달만 일대로 바꿨습니다':'월대로 되돌렸습니다')},
- stmt:v=>{ui.st=v;A.tab('st')},pick:v=>{ui.st=v;render()},send:()=>file&&share(file.blob,file.name,'application/pdf'),pdf:async()=>{if(file&&await down(file.blob,file.name))toast('PDF를 저장했습니다')},
+ stmt:v=>{ui.st=v;A.tab('st')},pick:v=>{ui.st=v;render()},send:()=>file&&(AND?sendA():share(file.blob,file.name,'application/pdf')),simg:()=>file&&sendF(jpgs(),'사진으로 저장했습니다. 문자나 카톡에서 그 사진을 골라 보내세요'),spdf:()=>file&&sendF([new File([file.blob],file.name,{type:'application/pdf'})],'PDF로 저장했습니다. 카톡에서 파일을 골라 보내세요'),pdf:async()=>{if(file&&await down(file.blob,file.name))toast('PDF를 저장했습니다')},
  bak:backup,pickf:()=>{$('bf').value='';$('bf').click()},lastmon:v=>{ui.mon=v;A.tab('st')},seen:v=>{LS.set('-seen',v);ui.mon=today().slice(0,7);render()},
  same:()=>{const n=$('g-ceo')?val('g-ceo'):S.me.ceo;if(!n)return toast('대표자 이름을 먼저 적어 주세요');$('q-man').value=n},
  xadd:()=>{const n=$('x-rows').children.length;$('x-rows').insertAdjacentHTML('beforeend',xr({n:nextKind([...document.querySelectorAll('#x-rows select')].map(e=>e.value)),p:0},n));$('x-k'+n).focus()},
